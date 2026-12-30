@@ -1,0 +1,16 @@
+node_modules/
+/.vercel/
+portable/
+dist/
+.playwright/
+test-results/
+playwright-report/
+.tmp/
+*.log
+# Raw reference material in the original workspace
+/*.zip
+/*.jpg
+/*.png
+/*.pdf
+/GIF/
+/trombone-*.md
