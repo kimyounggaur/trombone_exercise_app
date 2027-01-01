@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useSyncExternalStore } from 'react'
 import {
   AudioLines,
   BookOpen,
@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Keyboard,
+  Music2,
   Settings,
   Volume2,
   VolumeX,
@@ -16,10 +17,15 @@ import { Current, NoteKeys, QuizProgress } from './NotePanel'
 import { Modal, AllNotes, SettingsPanel, Shortcuts, NoteTip, Guide, PositionNotes } from './Dialogs'
 import { playNote, stopNote, setVolume } from './music'
 import { ranges, extended, byMidi, defaultNote, shortcut, jump, quizSet } from './lesson'
+import { SongNow, SongPanel, SongKeys } from './SongPanel'
+import { makePractice } from './song-practice'
+
+const practice = makePractice()
 
 const modes = [
   ['learn', BookOpen, '운지 학습'],
   ['practice', AudioLines, '음계 연습'],
+  ['song', Music2, '곡 연습'],
   ['quiz', CircleHelp, '퀴즈'],
 ]
 const defaults = {
@@ -60,8 +66,11 @@ export default function App() {
   const done = !!quiz?.done
   const feedback = quiz?.answered
   const muted = prefs.volume === 0
+  const song = useSyncExternalStore(practice.subscribe, practice.get)
+  const singing = mode === 'song'
 
   useEffect(() => {
+    practice.settings({ speed: prefs.speed, reduced: prefs.reduced, muted })
     setVolume(prefs.volume / 100)
     if (!muted) volumeMemory.current = prefs.volume
     else setPlaying(false)
@@ -76,6 +85,7 @@ export default function App() {
       if (document.hidden) {
         setRunning(false)
         silence()
+        practice.pause()
       }
     }
     document.addEventListener('visibilitychange', visibility)
@@ -126,6 +136,7 @@ export default function App() {
   }
   function open(type) {
     setRunning(false)
+    practice.pause()
     setModal(type)
   }
   function chooseGroup(group) {
@@ -173,6 +184,8 @@ export default function App() {
     setRunning(false)
     setMode(id)
     setExpanded(false)
+    if (singing) practice.leave()
+    if (id === 'song') practice.enter()
     if (id === 'quiz') startQuiz()
     else setQuiz(null)
   }
@@ -199,11 +212,16 @@ export default function App() {
       )
         return
       const plain = !e.ctrlKey && !e.altKey && !e.shiftKey
+      if (singing && plain && practice.key(e)) {
+        e.preventDefault()
+        return
+      }
       if (e.key === 'Escape' && expanded) {
         e.preventDefault()
         setExpanded(false)
         return
       }
+      if (singing) return
       if (quiz) {
         const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code)
         if (plain && m && !done && !feedback) {
@@ -274,7 +292,10 @@ export default function App() {
       <main className={'shell ' + (expanded ? 'large ' : '') + mode}>
         <div className="workspace">
           <Stage
-            place={place}
+            place={singing ? song.place : place}
+            follow={singing && song.run ? practice.slide : null}
+            places={singing ? song.places : null}
+            count={singing ? song.count : 0}
             replay={replay}
             speed={prefs.speed}
             reduced={prefs.reduced}
@@ -282,7 +303,8 @@ export default function App() {
             setExpanded={setExpanded}
             hidePin={quiz && !feedback}
           >
-            {!quiz && (
+            {singing && <SongKeys {...{ song, practice }} />}
+            {!quiz && !singing && (
               <div className="expanded-controls row">
                 <button title="이전 음" onClick={() => step(-1)}>
                   <ChevronLeft />
@@ -303,7 +325,9 @@ export default function App() {
               </div>
             )}
           </Stage>
-          {!done ? (
+          {singing ? (
+            <SongNow song={song} />
+          ) : !done ? (
             <Current
               {...{ note, place, step, playing, toggleAlt, quiz, answer, feedback, nextQuestion }}
               alternate={current.alternate}
@@ -340,7 +364,9 @@ export default function App() {
             </div>
           )}
         </div>
-        {quiz ? (
+        {singing ? (
+          <SongPanel {...{ song, practice }} />
+        ) : quiz ? (
           <QuizProgress quiz={quiz} again={startQuiz} exit={exit} done={done} />
         ) : (
           <NoteKeys
@@ -350,7 +376,7 @@ export default function App() {
             changePace={setPace}
           />
         )}
-        {!quiz && (
+        {!quiz && !singing && (
           <footer>
             <button onClick={() => open('keys')}>
               <Keyboard size={18} />

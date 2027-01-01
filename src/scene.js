@@ -98,7 +98,10 @@ export async function mountScene(canvas, pin, initial, onError) {
   let transition,
     replay,
     reduced = false,
-    speed = 1
+    speed = 1,
+    follow = null, // 곡 연습: 화면을 그릴 때마다 슬라이드의 자리를 묻는 함수
+    steady = null, // 곡 연습: 전체 보기의 카메라를 이 슬라이드 거리(m)에 맞춰 세워 둔다
+    dirty = true
   const focus = V()
   let distance = 1
   // All authored hand cameras track the grip in relation to the open slide.
@@ -111,7 +114,7 @@ export async function mountScene(canvas, pin, initial, onError) {
   }
   const frames = handFrames.map(frame)
   function pose() {
-    const x = motion.slideMeters,
+    const x = view === 'whole' && steady !== null ? steady : motion.slideMeters,
       ar = camera.aspect
     if (view === 'whole') {
       const dir = V(0.84, 0.19, 1).normalize()
@@ -175,7 +178,7 @@ export async function mountScene(canvas, pin, initial, onError) {
       Math.abs(spin) < 0.8 &&
       Math.abs(tilt) < 0.55 &&
       !transition &&
-      !motion.moving &&
+      (follow || !motion.moving) &&
       !replay &&
       x > 40 &&
       x < width - 98 &&
@@ -196,11 +199,19 @@ export async function mountScene(canvas, pin, initial, onError) {
       motion.go(replay, 0.68 / speed)
       replay = null
     }
-    motion.update(dt)
-    draw()
-    if (motion.moving || transition || replay) raf = requestAnimationFrame(tick)
+    if (follow) {
+      const at = follow()
+      const moved = at && motion.between(at.from, at.to, at.u)
+      if (moved || transition || dirty) draw() // 그대로이면 다시 그리지 않는다
+    } else {
+      motion.update(dt)
+      draw()
+    }
+    dirty = false
+    if (follow || motion.moving || transition || replay) raf = requestAnimationFrame(tick)
   }
   function invalidate() {
+    dirty = true
     if (raf) return
     lastTime = performance.now()
     raf = requestAnimationFrame(tick)
@@ -238,7 +249,29 @@ export async function mountScene(canvas, pin, initial, onError) {
         invalidate()
       }
     },
+    /** 곡 연습: where()가 돌려주는 { from, to, u }에 슬라이드를 둔다. null이면 그만둔다 */
+    follow(where) {
+      follow = where
+      if (follow) replay = null
+      invalidate()
+    },
+    /** 곡 연습: 전체 보기의 카메라를 place까지 다 보이는 곳에 세워 둔다. 없으면 전처럼 슬라이드를 따라간다 */
+    steady(place) {
+      const next = place ? motion.positions[place].slide_m : null
+      if (next === steady) return
+      steady = next
+      if (view === 'whole' && !reduced)
+        transition = {
+          time: 0,
+          length: 0.42,
+          focus: focus.clone(),
+          radius: distance,
+          q: camera.quaternion.clone(),
+        }
+      invalidate()
+    },
     change(place, repeat = false) {
+      if (follow) return
       replay = null
       if (reduced) motion.show(place)
       else if (repeat) {

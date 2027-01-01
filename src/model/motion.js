@@ -23,8 +23,22 @@ export function createMotion(gltf) {
     }
   }
 
+  // 곡 연습: from에서 to로 u(0~1)만큼 간 곳에 둔다. 앞서와 같으면 아무것도 하지 않고 false를 돌려준다.
+  let last = null
+  function between(from, to, u) {
+    if (last?.from === from && last.to === to && last.u === u && last.x === slide.position.x) return false
+    go(from, 0)
+    if (to !== from && u > 0) {
+      go(to, 1)
+      player.update(u)
+    }
+    last = { from, to, u, x: slide.position.x }
+    return true
+  }
+
   return {
     go,
+    between,
     show: (position) => go(position, 0),
     update(deltaSeconds) {
       if (!player.moving) return false
