@@ -1,12 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
 import { Box, Maximize, Minimize, Minus, Plus, RotateCcw, Rotate3d } from 'lucide-react'
+import { distances } from './lesson'
 
 const views = [
   ['whole', '전체 보기'],
   ['left', '왼손'],
   ['right', '오른손'],
 ]
-export function Stage({ place, replay, speed, reduced, expanded, setExpanded, hidePin = false, children }) {
+// 3D가 안 되는 기기의 그림은 자리마다 카메라가 달라 벨의 크기가 다르다. 곡 연습에서는 가장 먼 자리의 그림에 맞춰 줄이고 옮긴다.
+// 값은 scene.js의 pose()로 셈한 것이다. 그림의 너비는 칸에 꽉 차게 넣었을 때의 크기(5:3)다.
+const posterFrame = (id, far) => {
+  const height = (x) => Math.max((1.11 + 0.89 * x) / (5 / 3), 0.606 + 0.38 * x)
+  const x = distances[id] / 100,
+    end = distances[far] / 100
+  const step = (x - end) / height(end)
+  const shift = (n) => `calc(min(100cqw, 166.67cqh) * ${(n * step).toFixed(4)})`
+  return `translate(${shift(0.2524)}, ${shift(0.0966)}) scale(${(height(x) / height(end)).toFixed(4)})`
+}
+
+// follow, places, count: 곡 연습에서만 쓴다. 슬라이드의 자리를 알려 주는 함수, 곡이 쓰는 자리들, 예비 박의 수
+export function Stage({
+  place,
+  replay,
+  speed,
+  reduced,
+  expanded,
+  setExpanded,
+  hidePin = false,
+  follow = null,
+  places = null,
+  count = 0,
+  children,
+}) {
   const [view, setView] = useState('whole')
   const [status, setStatus] = useState('loading')
   const canvas = useRef(),
@@ -41,9 +66,14 @@ export function Stage({ place, replay, speed, reduced, expanded, setExpanded, hi
   useEffect(() => {
     scene.current?.settings(speed, reduced)
   }, [speed, reduced, status])
+  const far = places?.at(-1) ?? null
   useEffect(() => {
+    scene.current?.follow(follow)
     scene.current?.change(place)
-  }, [status, place])
+  }, [status, place, follow])
+  useEffect(() => {
+    scene.current?.steady(far)
+  }, [status, far])
   useEffect(() => {
     if (replay) scene.current?.change(place, true)
   }, [replay])
@@ -80,12 +110,28 @@ export function Stage({ place, replay, speed, reduced, expanded, setExpanded, hi
     if (dx || dy) scene.current?.rotate(dx, dy)
     else scene.current?.zoomBy(e.key === '-' ? 0.8 : 1.25)
   }
-  const posterFile =
-    import.meta.env.BASE_URL + 'model/' + (view === 'whole' ? 'whole-' : '') + place + '.webp'
+  const posterOf = (id) =>
+    import.meta.env.BASE_URL + 'model/' + (view === 'whole' ? 'whole-' : '') + id + '.webp'
+  const posterFile = posterOf(place)
+  useEffect(() => {
+    if (status === 'fallback') places?.forEach((id) => (new Image().src = posterOf(id)))
+  }, [status, view, places])
+  const frame = far && view === 'whole' ? posterFrame(place, far) : null
   return (
     <section className={'stage card ' + status + (expanded ? ' expanded' : '')} aria-label="트롬본 3D 운지">
       {status !== 'ready' && (
-        <div className={'poster ' + view} style={{ backgroundImage: 'url(' + posterFile + ')' }} />
+        <div
+          className={'poster ' + view}
+          style={{
+            backgroundImage: 'url(' + posterFile + ')',
+            transform: frame ?? undefined,
+          }}
+        />
+      )}
+      {count > 0 && (
+        <div className="song-count" aria-hidden="true">
+          {count}
+        </div>
       )}
       <canvas
         aria-label="트롬본 모형. 드래그나 방향키로 회전, 두 손가락으로 확대 및 축소"

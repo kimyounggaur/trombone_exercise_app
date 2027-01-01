@@ -2,11 +2,14 @@
 const letters = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]
 const halfSpace = 12.5
 
-export default function Staff({ midi }) {
-  const treble = midi >= 60
+// bass, flats: 곡 연습에서만 쓴다. 늘 낮은음자리표로, 반음을 내림표로 적는다.
+export default function Staff({ midi, bass = false, flats = false }) {
+  const treble = !bass && midi >= 60
   const pc = midi % 12
-  const sharp = letters[pc] === letters[pc - 1]
-  const letter = 7 * Math.floor(midi / 12) + letters[pc]
+  const black = letters[pc] === letters[pc - 1]
+  const flat = black && flats
+  const sharp = black && !flats
+  const letter = 7 * Math.floor(midi / 12) + letters[flat ? pc + 1 : pc]
   const middleLine = treble ? 41 : 29 // B4 or D3
   const steps = middleLine - letter
   const y = halfSpace * steps
@@ -18,7 +21,8 @@ export default function Staff({ midi }) {
   const scale = y > 100 ? 0.9 : 0.96
   const centerY = 104 - Math.max(0, y - 75)
   const clefLabel = treble ? '높은음자리표' : '낮은음자리표'
-  const pitch = 'CDEFGAB'[letters[pc]] + (sharp ? '♯' : '') + (Math.floor(midi / 12) - 1)
+  const pitch =
+    'CDEFGAB'[letters[flat ? pc + 1 : pc]] + (sharp ? '♯' : flat ? '♭' : '') + (Math.floor(midi / 12) - 1)
 
   return (
     <svg
@@ -42,6 +46,7 @@ export default function Staff({ midi }) {
           })}
           <g transform={`translate(0 ${y})`} fill="#305cf5">
             {sharp && <path d={sharpPath} transform="translate(-513 -149)" />}
+            {flat && <path d={flatPath} fillRule="evenodd" />}
             <ellipse rx="17" ry="11.5" transform="rotate(-24)" />
             <line
               x1={stemX}
@@ -58,6 +63,9 @@ export default function Staff({ midi }) {
   )
 }
 
+// 내림표. 이 앱을 위해 새로 그린 모양이다.
+const flatPath =
+  'M-57 -46H-52.6V-8.5C-47.5 -14.5 -33.5 -15.5 -33.5 -4.5C-33.5 5 -46 12.5 -57 19.5ZM-52.6 -2.5V11C-45.5 6 -40.5 1.5 -40.5 -4C-40.5 -9.5 -48.5 -9 -52.6 -2.5Z'
 // Clef and accidental outlines from the supplied trombone/svg note cards.
 const treblePath =
   'M209.6 207.5C209.4 206.3 209.6 206.2 210.2 205.6C221 195.5 229.2 182.8 229.2 167.5C229.2 158.8 226.8 150.2 222.7 144.2C221.2 142 218.6 139.2 217.5 139.2C216.1 139.2 213 141.8 211 144C203.6 152.2 201.2 164.7 201.2 175.1C201.2 180.9 201.9 187.4 202.6 191.5C202.8 192.7 202.9 192.9 201.7 193.9C187.3 205.8 172 220.1 172 240.3C172 257.7 183.9 274.2 208.4 274.2C210.7 274.2 213.3 274 215.3 273.6C216.4 273.4 216.6 273.3 216.8 274.5C218 281.2 219.5 289.9 219.5 294.6C219.5 309.4 209.5 311.2 203.6 311.2C198.2 311.2 195.6 309.6 195.6 308.3C195.6 307.6 196.5 307.3 198.8 306.6C201.9 305.7 205.5 303 205.5 297.2C205.5 291.7 202 287 195.9 287C189.2 287 185.2 292.3 185.2 298.5C185.2 305 189.1 314.8 204.2 314.8C210.9 314.8 223.9 311.8 223.9 294.8C223.9 289.1 222.1 279.6 221 273.4C220.8 272.2 220.9 272.3 222.3 271.7C232.4 267.7 239.1 259.2 239.1 247.9C239.1 235.1 229.7 223.8 215 223.8C212.4 223.8 212.4 223.8 212.1 222ZM219 154.7C222.3 154.7 225 157.4 225 162.9C225 174 215.5 183 207.6 189.9C206.9 190.5 206.5 190.4 206.3 189.1C205.9 186.5 205.7 183.1 205.7 179.9C205.7 164.3 212.9 154.7 219 154.7ZM208.1 222.8C208.4 224.7 208.4 224.6 206.6 225.2C197.8 228.2 192.1 236.1 192.1 244.6C192.1 253.6 196.8 260 203.6 262.3C204.4 262.6 205.6 262.9 206.3 262.9C207.1 262.9 207.5 262.4 207.5 261.8C207.5 261.1 206.7 260.8 206 260.5C201.8 258.7 198.8 254.4 198.8 249.8C198.8 244.1 202.7 239.8 208.8 238.1C210.4 237.7 210.6 237.8 210.8 238.9L215.8 268.7C216 269.8 215.9 269.8 214.4 270.1C212.8 270.4 210.8 270.6 208.8 270.6C191.3 270.6 180 260.9 180 247C180 241.1 181 233.2 189.3 223.8C195.3 217.1 199.9 213.4 204.6 209.6C205.6 208.8 205.8 208.9 206 210ZM215 238.7C214.8 237.5 214.9 237.2 216.1 237.3C224.2 238 230.9 244.8 230.9 253.6C230.9 259.9 227.1 265 221.5 267.8C220.3 268.4 220.1 268.4 219.9 267.2Z'
