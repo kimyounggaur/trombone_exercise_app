@@ -155,6 +155,12 @@ export function Shortcuts() {
           </dd>
         </div>
         <div>
+          <dt>곡 연습: 곡 고르기, 앞뒤 줄, 시작과 멈추기</dt>
+          <dd>
+            <kbd>1</kbd> ~ <kbd>5</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>Space</kbd>
+          </dd>
+        </div>
+        <div>
           <dt>창 닫기</dt>
           <dd>
             <kbd>Esc</kbd>
